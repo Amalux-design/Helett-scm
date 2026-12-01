@@ -153,4 +153,5 @@ export const SKU_MAP = {
   "B0HSRFV7QJ":{"sellerSku":"HT-4X6-TL-P2","finalName":"4x6 Label (350 Label, Pack of 2)"},
   "B0HSR8L4ZZ":{"sellerSku":"HT-4X6-TL-P4","finalName":"4x6 Label (350 Label, Pack of 4)"},
   "B0HSSJXCYH":{"sellerSku":"HT-4X6-TL4-P3","finalName":"4x6 Label (400 Label, Pack of 3)"},
+  "B0HQD5QB2W":{"sellerSku":"HT-RPR-80MM-PK24","finalName":"H80i Rolls 80mm (Pack of 24 Roll)"},
 };
