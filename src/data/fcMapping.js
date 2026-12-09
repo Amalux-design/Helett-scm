@@ -3,7 +3,7 @@
 ═══════════════════════════════════════════════════════════════ */
 export const FC_CITY = {
   AMD2:"Ahmedabad", BLR4:"Bangalore", BLR5:"Bangalore", BLR7:"Bangalore", BLR8:"Bangalore",
-  BOM5:"Mumbai", BOM7:"Mumbai", CCX1:"West Bengal", CCX2:"West Bengal", CJB1:"Coimbatore",
+  BOM5:"Mumbai", BOM7:"Mumbai", COX1:"Kochi, Kerala", GAX1:"Guwahati, Assam", ISK3:"Nashik", NAX1:"Nagpur", CCX1:"West Bengal", CCX2:"West Bengal", CJB1:"Coimbatore",
   DED1:"Haryana", DED4:"Haryana", DED5:"Haryana", DEL4:"Haryana", DEL5:"Haryana", DEL8:"Haryana",
   DEX3:"Delhi", DEX8:"Delhi", HYD3:"Hyderabad", HYD8:"Hyderabad",
   JPX1:"Jaipur", JPX2:"Jaipur",
@@ -18,7 +18,7 @@ export function fcLabel(code) {
 ═══════════════════════════════════════════════════════════════ */
 export const FC_REGION = {
   AMD2:"West",  BLR4:"South", BLR5:"South", BLR7:"South",  BLR8:"South",
-  BOM5:"West",  BOM7:"West",  CCX1:"East",  CCX2:"East",   CJB1:"South",
+  BOM5:"West",  BOM7:"West",  COX1:"South", GAX1:"East", ISK3:"West", NAX1:"West", CCX1:"East",  CCX2:"East",   CJB1:"South",
   DED1:"North", DED4:"North", DED5:"North", DEL4:"North",  DEL5:"North", DEL8:"North",
   DEX3:"North", DEX8:"North", HYD3:"South", HYD8:"South",
   JPX1:"North", JPX2:"North",

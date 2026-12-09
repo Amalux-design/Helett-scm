@@ -1698,6 +1698,31 @@ function AllSKUs({data,settings,setSettings,onSku,t,setPoUnits,setExtraInbound,s
     downloadCSV(`all_skus_${localKey(getToday())}.csv`, headers, rows);
   }
 
+  // State + city wise demand for the SKUs currently shown: one row per SKU per ship-to city.
+  // Same rule as the FBA Replenishment export on the SKU page (only states that belong to a cluster).
+  function exportDemandCSV(){
+    const title=(w:string)=>String(w||"").toLowerCase().replace(/(^|\s)\w/g,c=>c.toUpperCase());
+    const rows=[];
+    skus.forEach(d=>{
+      const items=[]; let total=0;
+      Object.entries(d.citySales||{}).forEach(([key,qty]:any)=>{
+        const [city,stateRaw]=key.split("||");
+        const code=stateNameToCode(stateRaw);
+        const ck=code?clusterForState(code):null;
+        if(!ck) return;
+        total+=qty; items.push({city,stateRaw:stateRaw||"",ck,qty});
+      });
+      if(!total||!(d.velocity.demand>0)) return;
+      items.sort((x,y)=>x.stateRaw.localeCompare(y.stateRaw)||y.qty-x.qty).forEach(it=>{
+        const share=it.qty/total;
+        rows.push([d.finalName,d.sellerSku,d.asin,title(it.stateRaw),title(it.city),CLUSTERS[it.ck]?.label||it.ck,
+          it.qty,+(share*100).toFixed(2),+(d.velocity.demand*share).toFixed(3)]);
+      });
+    });
+    downloadCSV(`demand_by_state_city_${localKey(getToday())}.csv`,
+      ["SKU Name","Seller SKU","ASIN","State","City","Cluster","Units sold","% of SKU sales","Est. units/day"],rows);
+  }
+
   return(<div>
     <SBar settings={settings} setSettings={setSettings} t={t}/>
     <div className="card">
@@ -1709,6 +1734,9 @@ function AllSKUs({data,settings,setSettings,onSku,t,setPoUnits,setExtraInbound,s
         </Select>
         <button className="btn bx" onClick={exportCSV} title="Exports the rows currently shown, with columns reflecting the Include FBA/FC/Transfer/Inbound toggles above">
           ⬇ Export CSV
+        </button>
+        <button className="btn bx" onClick={exportDemandCSV} title="One row per SKU per city: state, city, units sold, share of that SKU's sales and estimated units/day. Follows the search and filter above">
+          ⬇ State &amp; city demand
         </button>
         {picked.size>0&&<span style={{fontSize:9,color:t.accent,fontFamily:"'Instrument Sans',system-ui,sans-serif",fontWeight:700}}>{picked.size} selected</span>}
         {picked.size>0&&<button className="btn bs" style={{fontSize:10,padding:"4px 9px"}} onClick={()=>setPicked(new Set())}>Deselect All</button>}
@@ -3294,6 +3322,37 @@ function SKUDetail({sku, onBack, settings, setSettings, t, poUnits, setPoUnits, 
     });
   }, [sku.citySales, sku.asin, vel.demand, fcPlanning, settings.fbaCoverDays, groupInbound]);
   const [clusterSortBy, setClusterSortBy] = useState("recommendation"); // "recommendation" | "demand"
+  // One row per ship-to city, grouped under its replenishment cluster, with the same
+  // percentages the cards show (share of this SKU's sales, over states that map to a cluster).
+  function exportClusterCsv(){
+    const cs = sku.citySales || {};
+    const items = [];
+    let total = 0;
+    Object.entries(cs).forEach(([key, qty])=>{
+      const [city, stateRaw] = key.split("||");
+      const code = stateNameToCode(stateRaw);
+      const ck = code ? clusterForState(code) : null;
+      if (!ck) return;
+      total += qty;
+      items.push({city, stateRaw: stateRaw||"", ck, qty});
+    });
+    if (!total) return;
+    const title = (w:string)=>String(w||"").toLowerCase().replace(/(^|\s)\w/g,c=>c.toUpperCase());
+    const rows = items
+      .sort((x,y)=>(sortedClusterRows.findIndex(r=>r.clusterKey===x.ck)-sortedClusterRows.findIndex(r=>r.clusterKey===y.ck))||y.qty-x.qty)
+      .map(it=>{
+        const cr = clusterDemandRows.find(r=>r.clusterKey===it.ck);
+        return [
+          sku.asin, cr?.label||it.ck, title(it.stateRaw), title(it.city), it.qty,
+          +(it.qty/total*100).toFixed(2),
+          +(cr?.pctOfDemand||0).toFixed(2), +(cr?.dailyDemand||0).toFixed(2),
+          (cr?.fcs||[]).join(" "), cr?.currentStock??"", cr?.target??"", cr?.needed??"",
+        ];
+      });
+    downloadCSV(`fba-replenishment-${sku.asin}.csv`,
+      ["ASIN","Cluster","State","City","Units sold","% of SKU sales (city)","% of SKU sales (cluster)","Cluster units/day","FCs","Cluster current stock","Cluster target stock","Recommended send"],
+      rows);
+  }
   const sortedClusterRows = useMemo(()=>{
     const rows = [...clusterDemandRows];
     return clusterSortBy==="demand"
@@ -3811,6 +3870,11 @@ function SKUDetail({sku, onBack, settings, setSettings, t, poUnits, setPoUnits, 
                 fontFamily:"'Instrument Sans',system-ui,sans-serif",
               }}>{label}</button>
             ))}
+            <button onClick={exportClusterCsv} title="Download this section as CSV: one row per city with its state, cluster and share of sales" style={{
+              padding:"4px 10px",borderRadius:6,cursor:"pointer",fontWeight:600,marginLeft:6,
+              background:t.surface2,color:t.text2,border:`1px solid ${t.border}`,
+              fontFamily:"'Instrument Sans',system-ui,sans-serif",
+            }}>Export CSV</button>
           </div>
         </div>
         {sortedClusterRows.map(r=>(

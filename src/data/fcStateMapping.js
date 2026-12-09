@@ -8,7 +8,7 @@
    can fulfill an order there.
 
    FC list as provided (2026):
-   AMD2-GJ  BLR4/5/7/8-KA  BOM5/7-MH  CCX1/2-WB  CJB1-TN
+   AMD2-GJ  BLR4/5/7/8-KA  BOM5/7-MH  CCX1/2-WB  CJB1-TN  COX1-KL  GAX1-AS  ISK3-MH  NAX1-MH
    DED1-DL  DED4/5-HR  DEL4/5/8-HR  DEX3/8-DL  HYD3/8-TG
    JPX1/2-RJ  LKO1-UP  MAA4-TN  PAX1-BR  PNQ2-DL  PNQ3-MH  SBLL-KA
 ═══════════════════════════════════════════════════════════════ */
@@ -17,7 +17,8 @@
 export const FC_STATE = {
   AMD2:"GJ",
   BLR4:"KA", BLR5:"KA", BLR7:"KA", BLR8:"KA", SBLL:"KA",
-  BOM5:"MH", BOM7:"MH", PNQ3:"MH",
+  BOM5:"MH", BOM7:"MH", PNQ3:"MH", ISK3:"MH", NAX1:"MH",
+  COX1:"KL", GAX1:"AS",
   CCX1:"WB", CCX2:"WB",
   CJB1:"TN", MAA4:"TN",
   DED1:"DL", DEX3:"DL", DEX8:"DL", PNQ2:"DL",
@@ -34,12 +35,14 @@ export const CLUSTERS = {
   NCR:{label:"Delhi NCR (Delhi + Haryana)", states:["DL","HR"], fcs:["DED1","DED4","DED5","DEL4","DEL5","DEL8","DEX3","DEX8","PNQ2"]},
   UP:{label:"Uttar Pradesh", states:["UP"], fcs:["LKO1"]},
   GJ:{label:"Gujarat", states:["GJ"], fcs:["AMD2"]},
-  MH:{label:"Maharashtra", states:["MH"], fcs:["BOM5","BOM7","PNQ3"]},
+  MH:{label:"Maharashtra", states:["MH"], fcs:["BOM5","BOM7","PNQ3","ISK3","NAX1"]},
   WB:{label:"West Bengal", states:["WB"], fcs:["CCX1","CCX2"]},
   TN:{label:"Tamil Nadu", states:["TN"], fcs:["CJB1","MAA4"]},
   TG:{label:"Telangana", states:["TG"], fcs:["HYD3","HYD8"]},
   RJ:{label:"Rajasthan", states:["RJ"], fcs:["JPX1","JPX2"]},
   BR:{label:"Bihar", states:["BR"], fcs:["PAX1"]},
+  KL:{label:"Kerala", states:["KL"], fcs:["COX1"]},
+  AS:{label:"Assam & Northeast", states:["AS"], fcs:["GAX1"]},
   KA:{label:"Karnataka", states:["KA"], fcs:["BLR4","BLR5","BLR7","BLR8","SBLL"]},
 };
 
@@ -51,9 +54,10 @@ export const STATE_TO_CLUSTER = {
   UP:"UP",
   GJ:"GJ", DN:"GJ",
   MH:"MH", GA:"MH", MP:"MH",
-  WB:"WB", JH:"WB", OD:"WB", AS:"WB", SK:"WB",
-  MN:"WB", ML:"WB", MZ:"WB", NL:"WB", TR:"WB", AR:"WB", // Northeast — no nearby FC, WB is least-bad fallback
-  TN:"TN", KL:"TN", PY:"TN", AN:"TN", LD:"TN", // Kerala confirmed served by CJB1
+  WB:"WB", JH:"WB", OD:"WB", SK:"WB",
+  AS:"AS", MN:"AS", ML:"AS", MZ:"AS", NL:"AS", TR:"AS", AR:"AS", // Northeast now served by GAX1 (Guwahati)
+  TN:"TN", PY:"TN", AN:"TN", LD:"TN",
+  KL:"KL", // own FC: COX1 (Kochi)
   TG:"TG", AP:"TG", CT:"TG",
   RJ:"RJ",
   BR:"BR",
