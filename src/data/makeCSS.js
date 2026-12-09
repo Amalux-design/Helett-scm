@@ -387,7 +387,7 @@ input[type=checkbox]:not(:disabled):hover{border-color:${t.text3}}
 
 /* responsive helpers: 3-up KPI rows, heatmap split, odd last card fills the row */
 .d4.d3{grid-template-columns:repeat(3,minmax(0,1fr))}
-.hm-grid{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;align-items:stretch;min-width:0}
+.hm-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:16px;align-items:start;min-width:0}
 @media(max-width:900px){.hm-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:1023px){
   .d4.d3{grid-template-columns:repeat(2,minmax(0,1fr))}

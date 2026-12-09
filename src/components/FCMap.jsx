@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { FC_LOCATIONS, FC_COVERAGE_RADIUS_M } from "../data/fcLocations.js";
 import { CLUSTERS } from "../data/fcStateMapping.js";
 
-const GREEN = "#2fa86b", RED = "#e0574f", GREY = "#8a94a6";
+const GREEN = "#2fa86b", AMBER = "#e6a23c", RED = "#e0574f", GREY = "#8a94a6";
+// 30+ days green, 10-29 yellow, 0-9 red; undefined = no demand data for that cluster
+const toneOf = d => d == null ? GREY : d >= 30 ? GREEN : d >= 10 ? AMBER : RED;
+// Keep the map on India: no world-wrapping, no panning off to other countries
+const INDIA_BOUNDS = [[5.5, 67.5], [37.5, 98.5]];
 // FC → the cluster it belongs to (LIS is judged per cluster, not per FC)
 const FC_CLUSTER = {};
 Object.entries(CLUSTERS).forEach(([k, c]) => c.fcs.forEach(fc => { FC_CLUSTER[fc] = k; }));
@@ -54,7 +58,7 @@ function ensureZIndexFix() {
   document.head.appendChild(style);
 }
 
-function MapCanvas({ height, stockByFc }) {
+function MapCanvas({ height, stockByFc, clusterDays, dark }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const layerRef = useRef(null);
@@ -68,11 +72,13 @@ function MapCanvas({ height, stockByFc }) {
     ensureZIndexFix();
     loadLeaflet().then(L => {
       if (cancelled || !containerRef.current || mapRef.current) return;
-      const map = L.map(containerRef.current, { center: [22.5937, 78.9629], zoom: 4.5, scrollWheelZoom: true });
+      const map = L.map(containerRef.current, { zoomSnap: 0.25, minZoom: 4, maxZoom: 9, maxBounds: INDIA_BOUNDS, maxBoundsViscosity: 1, scrollWheelZoom: true, attributionControl: true });
       mapRef.current = map;
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      map.fitBounds([[7.5, 68.5], [35.5, 97.5]]);
+      // CARTO tiles label places in English (OSM shows each country's own script)
+      L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark ? "dark_all" : "light_all"}/{z}/{x}/{y}{r}.png`, {
+        subdomains: "abcd", maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
       }).addTo(map);
 
       layerRef.current = L.layerGroup().addTo(map);
@@ -92,9 +98,7 @@ function MapCanvas({ height, stockByFc }) {
     if (!ready || !L || !layer) return;
     layer.clearLayers();
     const live = !!stockByFc;
-    const clusterHas = {};
-    if (live) FC_LOCATIONS.forEach(({ fc }) => { const k = FC_CLUSTER[fc]; clusterHas[k] = clusterHas[k] || (stockByFc[fc] || 0) > 0; });
-    const colorOf = fc => !live ? "#e6a23c" : clusterHas[FC_CLUSTER[fc]] ? GREEN : RED;
+    const colorOf = fc => !live ? AMBER : toneOf(clusterDays?.[FC_CLUSTER[fc]]);
     // circles first (background), markers after, so a big circle never steals a marker's clicks
     FC_LOCATIONS.forEach(({ fc, lat, lng }) => {
       const c = colorOf(fc);
@@ -102,43 +106,36 @@ function MapCanvas({ height, stockByFc }) {
     });
     FC_LOCATIONS.forEach(({ fc, lat, lng, label }) => {
       const units = live ? (stockByFc[fc] || 0) : null;
-      const has = units > 0;
-      const bg = !live ? "#0c447c" : has ? "#14633f" : "#4a4f5a";
-      const bd = !live ? "#3a8fed" : has ? GREEN : GREY;
+      const bd = colorOf(fc);
+      const bg = !live ? "#0c447c" : "#171b21";
       const icon = L.divIcon({
         className: "",
         html: `<div style="background:${bg};color:#fff;font:700 9px/1 -apple-system,system-ui,sans-serif;padding:2px 5px;border-radius:4px;white-space:nowrap;border:1px solid ${bd};box-shadow:0 1px 3px rgba(0,0,0,.4);">${fc}${live ? ` · ${units.toLocaleString("en-IN")}` : ""}</div>`,
         iconSize: null, iconAnchor: [16, 8],
       });
       L.marker([lat, lng], { icon }).addTo(layer)
-        .bindPopup(`<b>FC:</b> ${fc}<br><b>Region:</b> ${label}${live ? `<br><b>Stock:</b> ${units.toLocaleString("en-IN")} units<br><b>Local in stock:</b> ${clusterHas[FC_CLUSTER[fc]] ? "yes (cluster has stock)" : "no"}` : ""}`);
+        .bindPopup(`<b>FC:</b> ${fc}<br><b>Region:</b> ${label}${live ? `<br><b>Stock here:</b> ${units.toLocaleString("en-IN")} units<br><b>${CLUSTERS[FC_CLUSTER[fc]]?.label || "Cluster"} cover:</b> ${clusterDays?.[FC_CLUSTER[fc]] == null ? "no demand data" : isFinite(clusterDays[FC_CLUSTER[fc]]) ? clusterDays[FC_CLUSTER[fc]].toFixed(1) + " days" : "no demand"}` : ""}`);
     });
-  }, [ready, stockByFc]);
+  }, [ready, stockByFc, clusterDays]);
 
   if (err) {
     return <div style={{ padding: 20, fontSize: 11, color: "#e0837a" }}>Map failed to load: {err}</div>;
   }
-  return <div className="fc-map-scope" ref={containerRef} style={{ width: "100%", height, minHeight: 240, borderRadius: 8, position: "relative", zIndex: 0 }} />;
+  return <div className="fc-map-scope" ref={containerRef} style={{ width: "100%", height, minHeight: 520, borderRadius: 8, position: "relative", zIndex: 0 }} />;
 }
 
-export default function FCMap({ t, stockByFc, lis }) {
+export default function FCMap({ t, stockByFc, clusterDays }) {
+  const dark = t.mode === "dark";
   const [enlarged, setEnlarged] = useState(false);
 
   return (
-    <div style={{ position: "relative", height: "100%", minHeight: 240 }}>
-      <MapCanvas height="100%" stockByFc={stockByFc} />
-      {lis && (
-        <div style={{ position: "absolute", left: 8, bottom: 8, zIndex: 20, background: t.surface, border: `1px solid ${t.border2}`, borderRadius: 10, padding: "8px 12px", maxWidth: "calc(100% - 16px)", fontFamily: "'Instrument Sans',system-ui,sans-serif", boxShadow: "0 4px 14px rgba(0,0,0,.25)" }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: t.text }}>
-            Local in stock <span style={{ color: lis.pct >= 90 ? GREEN : lis.pct >= 60 ? "#e6a23c" : RED }}>{Math.round(lis.pct)}%</span>
-          </div>
-          <div style={{ fontSize: 11, color: t.text3, marginTop: 2 }}>
-            {lis.missing.length ? `No stock near: ${lis.missing.slice(0, 3).map(m => `${m.label} ${m.pct.toFixed(0)}%`).join(", ")}${lis.missing.length > 3 ? ` +${lis.missing.length - 3} more` : ""}` : "Every demand region has stock nearby"}
-          </div>
-          <div style={{ fontSize: 10, color: t.text3, marginTop: 4, display: "flex", gap: 10 }}>
-            <span><i style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", background: GREEN, marginRight: 4 }} />stock nearby</span>
-            <span><i style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", background: RED, marginRight: 4 }} />none</span>
-          </div>
+    <div style={{ position: "relative", height: "100%", minHeight: 520 }}>
+      <MapCanvas height="100%" stockByFc={stockByFc} clusterDays={clusterDays} dark={dark} />
+      {stockByFc && (
+        <div style={{ position: "absolute", left: 8, bottom: 22, zIndex: 20, background: t.surface, border: `1px solid ${t.border2}`, borderRadius: 10, padding: "7px 11px", fontSize: 11, color: t.text2, display: "flex", gap: 12, flexWrap: "wrap", fontFamily: "'Instrument Sans',system-ui,sans-serif", boxShadow: "0 4px 14px rgba(0,0,0,.25)" }}>
+          {[[GREEN, "30+ days"], [AMBER, "10–29 days"], [RED, "0–9 days"]].map(([c, l]) => (
+            <span key={l}><i style={{ display: "inline-block", width: 9, height: 9, borderRadius: "50%", background: c, marginRight: 5 }} />{l}</span>
+          ))}
         </div>
       )}
       <button
@@ -171,7 +168,7 @@ export default function FCMap({ t, stockByFc, lis }) {
                 background: "transparent", border: "none", color: t.text3, fontSize: 18, cursor: "pointer", lineHeight: 1,
               }}>✕</button>
             </div>
-            <MapCanvas height={640} stockByFc={stockByFc} />
+            <MapCanvas height={640} stockByFc={stockByFc} clusterDays={clusterDays} dark={dark} />
           </div>
         </div>
       )}

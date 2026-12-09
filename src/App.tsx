@@ -769,181 +769,42 @@ function DropZone({label,sub,onFile,loaded,fileName}){
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   INDIA DEMAND + STOCK HEATMAP
+   STOCK COVER BY REGION — one row per replenishment cluster, worst first.
+   Days of stock = units held in the cluster's FCs / that cluster's daily demand.
+   Same thresholds as the map: 30d+ green, 10-29d yellow, 0-9d red.
 ═══════════════════════════════════════════════════════════════ */
-// Green → Yellow-green → Amber → Orange → Red based on demand intensity
-function heatColor(intensity) {
-  const stops = [
-    {r:39,  g:174, b:96 },  // 0.00 — green   (low demand)
-    {r:168, g:208, b:141},  // 0.25 — yellow-green
-    {r:241, g:196, b:15 },  // 0.50 — amber
-    {r:230, g:126, b:34 },  // 0.75 — orange
-    {r:192, g:57,  b:43 },  // 1.00 — red     (peak demand)
-  ];
-  const t = Math.min(1, Math.max(0, intensity)) * (stops.length - 1);
-  const i = Math.floor(t), f = t - i;
-  const a = stops[Math.min(i, stops.length-1)];
-  const b = stops[Math.min(i+1, stops.length-1)];
-  return { r: Math.round(a.r+(b.r-a.r)*f), g: Math.round(a.g+(b.g-a.g)*f), b: Math.round(a.b+(b.b-a.b)*f) };
-}
-function rgba(rg, alpha) { return `rgba(${rg.r},${rg.g},${rg.b},${alpha})`; }
-function hexish(rg) { return `rgb(${rg.r},${rg.g},${rg.b})`; }
-
-function IndiaHeatmap({ regionalSales, fcPlanning, settings, velocity, t }) {
-  const REGIONS = ["North","West","Central","East","South"];
-  const reg = regionalSales || {};
-  const totalUnits = REGIONS.reduce((s,r)=>s+(reg[r]||0),0);
-  const unknownUnits = reg["Unknown"]||0;
-  const coverDays = settings?.fbaCoverDays || 30;
-  const totalDemandPerDay = velocity?.demand || 0;
-
-  const regionStock = {};
-  if (fcPlanning?.fcs) {
-    fcPlanning.fcs.forEach(fc => {
-      const region = FC_REGION[fc.fc];
-      if (region) regionStock[region] = (regionStock[region]||0) + fc.stock;
-    });
-  }
-  const hasStock = Object.keys(regionStock).length > 0;
-  const pct = r => totalUnits > 0 ? Math.round((reg[r]||0) / totalUnits * 100) : 0;
-
-  if (totalUnits === 0 && !hasStock) {
-    return (
-      <div style={{padding:"18px 0",textAlign:"center",fontSize:11,color:t.text3,fontFamily:"'Instrument Sans',system-ui,sans-serif"}}>
-        No regional data — ship-state column not found in orders CSV
-      </div>
-    );
-  }
-
-  /* Status palette — meaning lives in the dot only */
-  const STATUS = {
-    STOCKOUT: { label:"Stockout", c:t.red },
-    CRITICAL: { label:"Critical", c:t.red },
-    LOW:      { label:"At risk",  c:t.orange },
-    HEALTHY:  { label:"Healthy",  c:t.green },
-    SURPLUS:  { label:"Surplus",  c:t.text2 },
-    NONE:     { label:"No data",  c:t.text3 },
-  };
-
-  function RegBlock({ region }) {
-    const demand30 = reg[region] || 0;
-    const stock    = regionStock[region] || 0;
-    const p        = pct(region);
-
-    const regionShare        = totalUnits > 0 ? demand30 / totalUnits : 0;
-    const regionDemandPerDay = totalDemandPerDay * regionShare;
-    const targetStock        = Math.round(regionDemandPerDay * coverDays);
-    const doi                = regionDemandPerDay > 0 ? stock / regionDemandPerDay : null;
-    const coveragePct        = targetStock > 0 ? Math.round(stock / targetStock * 100) : null;
-    const barFill            = targetStock > 0 ? Math.min(100, Math.round(stock / targetStock * 100)) : 0;
-    const gap                = hasStock && targetStock > 0 ? targetStock - stock : null;
-    const hasBothData        = demand30 > 0 && hasStock;
-
-    /* Pick status */
-    let st = STATUS.NONE;
-    if (demand30 === 0 && stock === 0) {
-      st = STATUS.NONE;
-    } else if (hasStock && stock === 0 && demand30 > 0) {
-      st = STATUS.STOCKOUT;
-    } else if (hasStock && coveragePct !== null && coveragePct < 60) {
-      st = STATUS.CRITICAL;
-    } else if (hasStock && coveragePct !== null && coveragePct < 90) {
-      st = STATUS.LOW;
-    } else if (hasStock && coveragePct !== null && coveragePct <= 130) {
-      st = STATUS.HEALTHY;
-    } else if (hasStock && (coveragePct === null || coveragePct > 130)) {
-      st = st = STATUS.SURPLUS;
-    }
-
-    const MONO = "'IBM Plex Mono',ui-monospace,Consolas,monospace";
-    return (
-      <div style={{
-        background: t.surface2, border: `1px solid ${t.border}`, borderRadius: 12,
-        padding: "14px 16px", display: "flex", flexDirection: "column", gap: 10,
-      }}>
-        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}>
-          <span style={{fontSize:15,fontWeight:600,color:t.text}}>{region}</span>
-          <span className="badge" style={{["--bc" as any]:st.c}}>{st.label}</span>
-        </div>
-
-        <div style={{display:"flex",alignItems:"baseline",gap:8,flexWrap:"wrap"}}>
-          <span style={{fontSize:28,fontWeight:600,fontFamily:MONO,color:t.text,lineHeight:1,letterSpacing:"-.5px"}}>{fmt(demand30)}</span>
-          <span style={{fontSize:12.5,color:t.text3}}>units demand · {p}% of total</span>
-        </div>
-
-        {hasStock && (
-          <div style={{fontSize:13,color:t.text2}}>
-            <strong style={{color:stock>0?t.text:t.red,fontWeight:700}}>{fmt(stock)}</strong> in stock
-            {targetStock > 0 && <> of <strong style={{color:t.text,fontWeight:700}}>{fmt(targetStock)}</strong> target</>}
-            {doi !== null && <span style={{color:t.text3}}> · {fmt(doi,1)}d cover</span>}
-          </div>
-        )}
-
-        {hasStock && targetStock > 0 && (
-          <div>
-            <div style={{height:6,background:t.border,borderRadius:3,overflow:"hidden"}}>
-              <div style={{height:"100%",width:barFill+"%",background:st.c,borderRadius:3,transition:"width .4s ease"}}/>
-            </div>
-            <div style={{fontSize:12,color:t.text3,marginTop:6}}>{coveragePct}% of target</div>
-          </div>
-        )}
-
-        {hasBothData && gap !== null && (
-          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",paddingTop:10,borderTop:`1px solid ${t.border}`,marginTop:"auto",fontSize:13}}>
-            <span style={{color:t.text3}}>{gap > 0 ? "Shortfall" : "Excess"}</span>
-            <strong style={{color:gap > 0 ? t.text : t.text2,fontWeight:700}}>
-              {gap > 0 ? `Send ${fmt(gap)} units` : `${fmt(Math.abs(gap))} units`}
-            </strong>
-          </div>
-        )}
-
-        {!hasStock && demand30 > 0 && (
-          <div style={{fontSize:12,color:t.text3,paddingTop:8,borderTop:`1px solid ${t.border}`}}>
-            Upload Ledger CSV to see FC stock and gap
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  /* ── Legend ── */
-  const legendItems = [
-    {label:"Stockout / critical",    c:t.red},
-    {label:"At risk, 60–90% of target", c:t.orange},
-    {label:"Healthy, 90–130%",       c:t.green},
-    {label:"Surplus, over 130%",     c:t.text2},
-  ];
-
+const coverTone = (days, t) => days >= 30 ? t.green : days >= 10 ? "#e6a23c" : t.red;
+function StockCoverPanel({ rows, lis, t }) {
+  const list = rows.map(r => ({ ...r, days: r.dailyDemand > 0 ? r.currentStock / r.dailyDemand : Infinity }))
+    .sort((x, y) => x.days - y.days);
+  const font = "'Instrument Sans',system-ui,sans-serif";
   return (
-    <div>
-      <div style={{display:"flex",gap:"6px 18px",marginBottom:12,flexWrap:"wrap",alignItems:"center",fontSize:12.5,color:t.text2}}>
-        {legendItems.map(l=>(
-          <span key={l.label} style={{display:"inline-flex",alignItems:"center",gap:7}}>
-            <span style={{width:8,height:8,borderRadius:"50%",background:l.c,flexShrink:0}}/>
-            {l.label}
-          </span>
-        ))}
-        <span style={{marginLeft:"auto",color:t.text3}}>
-          target = demand/day × <strong style={{color:t.text}}>{coverDays}d</strong> cover
-        </span>
-      </div>
-
-      <div style={{display:"grid",gridTemplateColumns:"1fr",gap:10,marginBottom:10}}>
-        <RegBlock region="North"/>
-      </div>
-      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:10,marginBottom:10}}>
-        <RegBlock region="West"/>
-        <RegBlock region="Central"/>
-        <RegBlock region="East"/>
-      </div>
-      <div style={{display:"grid",gridTemplateColumns:"1fr",gap:10}}>
-        <RegBlock region="South"/>
-      </div>
-
-      <div style={{marginTop:12,fontSize:12,color:t.text3,display:"flex",gap:"4px 14px",flexWrap:"wrap"}}>
-        <span>Total demand: {fmt(totalUnits)} units (30d)</span>
-        {unknownUnits > 0 && <span>Unclassified: {fmt(unknownUnits)} units</span>}
-        {!hasStock && <span style={{color:t.orange}}>Upload Ledger to enable stock and gap analysis</span>}
+    <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0, fontFamily: font }}>
+      {lis && (
+        <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
+          <span style={{ fontSize: 30, fontWeight: 700, color: coverTone(lis.pct >= 90 ? 30 : lis.pct >= 60 ? 10 : 0, t), lineHeight: 1 }}>{Math.round(lis.pct)}%</span>
+          <span style={{ fontSize: 13, color: t.text2 }}>of demand has stock nearby (local in stock)</span>
+        </div>
+      )}
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        {list.map(r => {
+          const c = coverTone(r.days, t);
+          const w = Math.min(100, (isFinite(r.days) ? r.days : 30) / 30 * 100);
+          return (
+            <div key={r.clusterKey} style={{ background: t.surface2, borderRadius: 8, padding: "9px 12px" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <span style={{ fontSize: 13, fontWeight: 600, color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.label}</span>
+                <span style={{ fontSize: 13, fontWeight: 700, color: c, whiteSpace: "nowrap" }}>{isFinite(r.days) ? `${r.days < 10 ? r.days.toFixed(1) : Math.round(r.days)}d` : "∞"}</span>
+              </div>
+              <div style={{ height: 4, borderRadius: 2, background: t.border, margin: "7px 0 6px", overflow: "hidden" }}>
+                <div style={{ width: `${w}%`, height: "100%", background: c, borderRadius: 2 }} />
+              </div>
+              <div style={{ fontSize: 11, color: t.text3 }}>
+                {fmt(r.currentStock)} in stock · {r.pctOfDemand.toFixed(0)}% of demand · {fmt(r.dailyDemand, 1)}/day
+              </div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -3045,7 +2906,7 @@ const JUMP_SECTIONS = [
   {id:"sec-fc-breakdown", label:"FC Breakdown"},
   {id:"sec-top-cities", label:"Top Cities by Demand"},
   {id:"sec-sales-30d", label:"Sales — Last 30 Days"},
-  {id:"sec-india-heatmap", label:"India Regional Demand & Stock Heatmap"},
+  {id:"sec-india-heatmap", label:"Stock Cover Map"},
   {id:"sec-70d-forecast", label:"70-Day Inventory Forecast"},
 ];
 
@@ -3963,14 +3824,15 @@ function SKUDetail({sku, onBack, settings, setSettings, t, poUnits, setPoUnits, 
     </div>
     )}
 
-    {/* ── INDIA REGIONAL HEATMAP ── */}
+    {/* ── STOCK COVER MAP ── */}
     <div className="card" id="sec-india-heatmap" style={{marginBottom:10}}>
-      <div className="ch">India Regional Demand & Stock Heatmap</div>
+      <div className="ch">Stock Cover Map</div>
       <div className="hm-grid">
-        <Suspense fallback={<div style={{display:"flex",alignItems:"center",justifyContent:"center",minHeight:240,color:t.text3,fontSize:11}}>Loading map…</div>}>
-          <FCMap t={t} stockByFc={Object.fromEntries((fcPlanning?.fcs||[]).map(f=>[f.fc,f.stock||0]))} lis={lisInfo}/>
+        <Suspense fallback={<div style={{display:"flex",alignItems:"center",justifyContent:"center",minHeight:520,color:t.text3,fontSize:11}}>Loading map…</div>}>
+          <FCMap t={t} stockByFc={Object.fromEntries((fcPlanning?.fcs||[]).map(f=>[f.fc,f.stock||0]))}
+            clusterDays={Object.fromEntries(clusterDemandRows.map(r=>[r.clusterKey, r.dailyDemand>0?r.currentStock/r.dailyDemand:Infinity]))}/>
         </Suspense>
-        <IndiaHeatmap regionalSales={regionalSales} fcPlanning={fcPlanning} settings={settings} velocity={vel} t={t}/>
+        <StockCoverPanel rows={clusterDemandRows} lis={lisInfo} t={t}/>
       </div>
     </div>
 
