@@ -37,11 +37,10 @@ export const CLUSTERS = {
   GJ:{label:"Gujarat", states:["GJ"], fcs:["AMD2"]},
   MH:{label:"Maharashtra", states:["MH"], fcs:["BOM5","BOM7","PNQ3","ISK3","NAX1"]},
   WB:{label:"West Bengal", states:["WB"], fcs:["CCX1","CCX2"]},
-  TN:{label:"Tamil Nadu", states:["TN"], fcs:["CJB1","MAA4"]},
+  TN:{label:"Tamil Nadu & Kerala", states:["TN","KL"], fcs:["CJB1","MAA4","COX1"]},
   TG:{label:"Telangana", states:["TG"], fcs:["HYD3","HYD8"]},
   RJ:{label:"Rajasthan", states:["RJ"], fcs:["JPX1","JPX2"]},
   BR:{label:"Bihar", states:["BR"], fcs:["PAX1"]},
-  KL:{label:"Kerala", states:["KL"], fcs:["COX1"]},
   AS:{label:"Assam & Northeast", states:["AS"], fcs:["GAX1"]},
   KA:{label:"Karnataka", states:["KA"], fcs:["BLR4","BLR5","BLR7","BLR8","SBLL"]},
 };
@@ -57,7 +56,7 @@ export const STATE_TO_CLUSTER = {
   WB:"WB", JH:"WB", OD:"WB", SK:"WB",
   AS:"AS", MN:"AS", ML:"AS", MZ:"AS", NL:"AS", TR:"AS", AR:"AS", // Northeast now served by GAX1 (Guwahati)
   TN:"TN", PY:"TN", AN:"TN", LD:"TN",
-  KL:"KL", // own FC: COX1 (Kochi)
+  KL:"TN", // Kerala served by CJB1 / MAA4 and COX1 (COX1 is fed from IXD, not sent to directly)
   TG:"TG", AP:"TG", CT:"TG",
   RJ:"RJ",
   BR:"BR",
