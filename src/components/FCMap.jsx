@@ -75,11 +75,12 @@ function MapCanvas({ height, stockByFc, clusterDays, dark }) {
       const map = L.map(containerRef.current, { zoomSnap: 0.25, minZoom: 4, maxZoom: 9, maxBounds: INDIA_BOUNDS, maxBoundsViscosity: 1, scrollWheelZoom: true, attributionControl: true });
       mapRef.current = map;
       map.fitBounds([[7.5, 68.5], [35.5, 97.5]]);
-      // CARTO tiles label places in English (OSM shows each country's own script)
-      L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark ? "dark_all" : "light_all"}/{z}/{x}/{y}{r}.png`, {
-        subdomains: "abcd", maxZoom: 19,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-      }).addTo(map);
+      // Esri gray canvas: no API key, English labels (drawn as a separate reference layer on top)
+      const esri = (name, pane) => L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${name}/MapServer/tile/{z}/{y}/{x}`, {
+        maxZoom: 9, attribution: "Tiles &copy; Esri", ...(pane ? { pane } : {}),
+      });
+      esri(dark ? "World_Dark_Gray_Base" : "World_Light_Gray_Base").addTo(map);
+      esri(dark ? "World_Dark_Gray_Reference" : "World_Light_Gray_Reference").addTo(map);
 
       layerRef.current = L.layerGroup().addTo(map);
       setReady(true);
