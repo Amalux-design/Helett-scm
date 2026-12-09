@@ -3041,8 +3041,8 @@ const JUMP_SECTIONS = [
   {id:"sec-shipment-plan", label:"Shipment Plan"},
   {id:"sec-recommended-actions", label:"Recommended Actions"},
   {id:"sec-purchase-plan", label:"Purchase Plan"},
-  {id:"sec-fc-breakdown", label:"FC Breakdown"},
   {id:"sec-fba-replenishment", label:"FBA Replenishment Recommendation"},
+  {id:"sec-fc-breakdown", label:"FC Breakdown"},
   {id:"sec-top-cities", label:"Top Cities by Demand"},
   {id:"sec-sales-30d", label:"Sales — Last 30 Days"},
   {id:"sec-india-heatmap", label:"India Regional Demand & Stock Heatmap"},
@@ -3321,6 +3321,7 @@ function SKUDetail({sku, onBack, settings, setSettings, t, poUnits, setPoUnits, 
       };
     });
   }, [sku.citySales, sku.asin, vel.demand, fcPlanning, settings.fbaCoverDays, groupInbound]);
+  const lisInfo = useMemo(()=>calcLIS({citySales:sku.citySales, fcPlanning}),[sku.citySales, fcPlanning]);
   const [clusterSortBy, setClusterSortBy] = useState("recommendation"); // "recommendation" | "demand"
   // One row per ship-to city, grouped under its replenishment cluster, with the same
   // percentages the cards show (share of this SKU's sales, over states that map to a cluster).
@@ -3794,66 +3795,6 @@ function SKUDetail({sku, onBack, settings, setSettings, t, poUnits, setPoUnits, 
       S={settings.safetyDays}
       anchor={sku._anchor||new Date()} t={t}/>
 
-    {/* FC Detail */}
-    {hasFCData&&fcPlanning&&<div className="card" id="sec-fc-breakdown" style={{marginBottom:10}}>
-      <div className="ch">FC Breakdown</div>
-      <div className="tw ts" style={{maxHeight:250,overflowY:"auto"}}>
-        <table>
-          <thead><tr>
-            <th>FC Location</th><th>Sellable</th><th>Demand/Day</th>
-            <th>FC DOI</th><th>In Transit</th><th>Unsellable</th>
-            <th style={{textAlign:"right"}}>Inbound</th><th>Status</th>
-          </tr></thead>
-          <tbody>{fcPlanning.fcs.map(fc=>(
-            <tr key={fc.fc}>
-              <td style={{color:t.text,fontSize:12}}>{fc.label}</td>
-              <td>{fmt(fc.stock)}</td>
-              <td>{fc.demand>0?fmt(fc.demand,2):"—"}</td>
-              <td>{fc.demand>0?(isFinite(fc.doi)?<span style={{color:FC_STATUS_COLOR[fc.status],fontWeight:700}}>{fmt(fc.doi,1)}d</span>:<span style={{color:t.green}}>∞</span>):"—"}</td>
-              <td>{fc.inTransit>0?<span style={{color:t.accent}}>{fmt(fc.inTransit)}</span>:"—"}</td>
-              <td>{fc.unsellable>0?<span style={{color:t.yellow}}>{fmt(fc.unsellable)}</span>:"—"}</td>
-              <td style={{textAlign:"right"}}>
-                <input
-                  type="number"
-                  min={0}
-                  placeholder="—"
-                  value={fcInbound[`${sku.asin}::${fc.fc}`]??''}
-                  onChange={e=>setFcInboundVal(sku.asin, fc.fc, e.target.value)}
-                  onClick={e=>e.stopPropagation()}
-                  style={{
-                    width:58,background:"transparent",border:`1px solid ${t.border}`,
-                    borderRadius:4,color:t.accent,padding:"2px 5px",
-                    fontSize:11,textAlign:"right",outline:"none",
-                    fontFamily:"'Instrument Sans',system-ui,sans-serif",
-                  }}
-                />
-              </td>
-              <td><span className={`badge${fc.status==="stockout"?" solid":""}`} style={{["--bc" as any]:FC_STATUS_COLOR[fc.status]}}>{sentence(fc.status)}</span></td>
-            </tr>
-          ))}</tbody>
-        </table>
-      </div>
-      {fcPlanning.recommendations.length>0&&<div style={{marginTop:10}}>
-        <div style={{fontSize:13,fontWeight:600,color:t.text2,marginBottom:8}}>Send-Stock Recommendations</div>
-        {fcPlanning.recommendations.map(r=>{
-          const inboundOffset = fcInbound[`${sku.asin}::${r.fc}`]||0;
-          const finalNeeded = Math.max(0, r.needed - inboundOffset);
-          return(
-          <div key={r.fc} style={{display:"flex",alignItems:"center",gap:8,padding:"6px 10px",background:t.surface2,borderRadius:7,border:`1px solid ${t.border}`,marginBottom:5,fontSize:11}}>
-            <span className={`badge${r.status==="stockout"?" solid":""}`} style={{["--bc" as any]:FC_STATUS_COLOR[r.status]}}>{sentence(r.status)}</span>
-            <span style={{flex:1,color:t.text}}>{r.label}</span>
-            <span style={{color:t.text3}}>DOI: {isFinite(r.doi)?fmt(r.doi,1)+"d":"∞"}</span>
-            {inboundOffset>0&&<span style={{color:t.text3,fontSize:10,fontFamily:"'Instrument Sans',system-ui,sans-serif"}}>−{fmt(inboundOffset)} inbound</span>}
-            <span style={{color:finalNeeded>0?t.accent:t.green,fontWeight:700,fontFamily:"'Instrument Sans',system-ui,sans-serif"}}>
-              {finalNeeded>0?`Send: ${fmt(finalNeeded)} units`:"✓ Covered"}
-            </span>
-          </div>
-          );
-        })}
-      </div>}
-    </div>}
-    {!hasFCData&&<div className="alert ab" style={{marginBottom:10}}>ℹ No ledger data — FC-level analysis unavailable.</div>}
-
     {/* ── FBA REPLENISHMENT RECOMMENDATION ── */}
     {clusterDemandRows.length>0&&(
       <div className="card" id="sec-fba-replenishment" style={{marginBottom:10}}>
@@ -3934,6 +3875,66 @@ function SKUDetail({sku, onBack, settings, setSettings, t, poUnits, setPoUnits, 
       </div>
     )}
 
+    {/* FC Detail */}
+    {hasFCData&&fcPlanning&&<div className="card" id="sec-fc-breakdown" style={{marginBottom:10}}>
+      <div className="ch">FC Breakdown</div>
+      <div className="tw ts" style={{maxHeight:250,overflowY:"auto"}}>
+        <table>
+          <thead><tr>
+            <th>FC Location</th><th>Sellable</th><th>Demand/Day</th>
+            <th>FC DOI</th><th>In Transit</th><th>Unsellable</th>
+            <th style={{textAlign:"right"}}>Inbound</th><th>Status</th>
+          </tr></thead>
+          <tbody>{fcPlanning.fcs.map(fc=>(
+            <tr key={fc.fc}>
+              <td style={{color:t.text,fontSize:12}}>{fc.label}</td>
+              <td>{fmt(fc.stock)}</td>
+              <td>{fc.demand>0?fmt(fc.demand,2):"—"}</td>
+              <td>{fc.demand>0?(isFinite(fc.doi)?<span style={{color:FC_STATUS_COLOR[fc.status],fontWeight:700}}>{fmt(fc.doi,1)}d</span>:<span style={{color:t.green}}>∞</span>):"—"}</td>
+              <td>{fc.inTransit>0?<span style={{color:t.accent}}>{fmt(fc.inTransit)}</span>:"—"}</td>
+              <td>{fc.unsellable>0?<span style={{color:t.yellow}}>{fmt(fc.unsellable)}</span>:"—"}</td>
+              <td style={{textAlign:"right"}}>
+                <input
+                  type="number"
+                  min={0}
+                  placeholder="—"
+                  value={fcInbound[`${sku.asin}::${fc.fc}`]??''}
+                  onChange={e=>setFcInboundVal(sku.asin, fc.fc, e.target.value)}
+                  onClick={e=>e.stopPropagation()}
+                  style={{
+                    width:58,background:"transparent",border:`1px solid ${t.border}`,
+                    borderRadius:4,color:t.accent,padding:"2px 5px",
+                    fontSize:11,textAlign:"right",outline:"none",
+                    fontFamily:"'Instrument Sans',system-ui,sans-serif",
+                  }}
+                />
+              </td>
+              <td><span className={`badge${fc.status==="stockout"?" solid":""}`} style={{["--bc" as any]:FC_STATUS_COLOR[fc.status]}}>{sentence(fc.status)}</span></td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+      {fcPlanning.recommendations.length>0&&<div style={{marginTop:10}}>
+        <div style={{fontSize:13,fontWeight:600,color:t.text2,marginBottom:8}}>Send-Stock Recommendations</div>
+        {fcPlanning.recommendations.map(r=>{
+          const inboundOffset = fcInbound[`${sku.asin}::${r.fc}`]||0;
+          const finalNeeded = Math.max(0, r.needed - inboundOffset);
+          return(
+          <div key={r.fc} style={{display:"flex",alignItems:"center",gap:8,padding:"6px 10px",background:t.surface2,borderRadius:7,border:`1px solid ${t.border}`,marginBottom:5,fontSize:11}}>
+            <span className={`badge${r.status==="stockout"?" solid":""}`} style={{["--bc" as any]:FC_STATUS_COLOR[r.status]}}>{sentence(r.status)}</span>
+            <span style={{flex:1,color:t.text}}>{r.label}</span>
+            <span style={{color:t.text3}}>DOI: {isFinite(r.doi)?fmt(r.doi,1)+"d":"∞"}</span>
+            {inboundOffset>0&&<span style={{color:t.text3,fontSize:10,fontFamily:"'Instrument Sans',system-ui,sans-serif"}}>−{fmt(inboundOffset)} inbound</span>}
+            <span style={{color:finalNeeded>0?t.accent:t.green,fontWeight:700,fontFamily:"'Instrument Sans',system-ui,sans-serif"}}>
+              {finalNeeded>0?`Send: ${fmt(finalNeeded)} units`:"✓ Covered"}
+            </span>
+          </div>
+          );
+        })}
+      </div>}
+    </div>}
+    {!hasFCData&&<div className="alert ab" style={{marginBottom:10}}>ℹ No ledger data — FC-level analysis unavailable.</div>}
+
     {/* ── TOP CITIES ── */}
     <div className="card" id="sec-top-cities" style={{marginBottom:10}}>
       <div className="ch">Top Cities by Demand</div>
@@ -3967,7 +3968,7 @@ function SKUDetail({sku, onBack, settings, setSettings, t, poUnits, setPoUnits, 
       <div className="ch">India Regional Demand & Stock Heatmap</div>
       <div className="hm-grid">
         <Suspense fallback={<div style={{display:"flex",alignItems:"center",justifyContent:"center",minHeight:240,color:t.text3,fontSize:11}}>Loading map…</div>}>
-          <FCMap t={t}/>
+          <FCMap t={t} stockByFc={Object.fromEntries((fcPlanning?.fcs||[]).map(f=>[f.fc,f.stock||0]))} lis={lisInfo}/>
         </Suspense>
         <IndiaHeatmap regionalSales={regionalSales} fcPlanning={fcPlanning} settings={settings} velocity={vel} t={t}/>
       </div>
