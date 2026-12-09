@@ -773,20 +773,20 @@ function DropZone({label,sub,onFile,loaded,fileName}){
    Days of stock = units held in the cluster's FCs / that cluster's daily demand.
    Same thresholds as the map: 30d+ green, 10-29d yellow, 0-9d red.
 ═══════════════════════════════════════════════════════════════ */
-const coverTone = (days, t) => days >= 30 ? t.green : days >= 10 ? "#e6a23c" : t.red;
+const coverTone = (days, t) => days >= 30 ? "#2fa86b" : days >= 10 ? "#e6a23c" : "#e0574f";
 function StockCoverPanel({ rows, lis, t }) {
   const list = rows.map(r => ({ ...r, days: r.dailyDemand > 0 ? r.currentStock / r.dailyDemand : Infinity }))
     .sort((x, y) => x.days - y.days);
   const font = "'Instrument Sans',system-ui,sans-serif";
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0, fontFamily: font }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0, fontFamily: font, maxHeight: 520 }}>
       {lis && (
         <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
           <span style={{ fontSize: 30, fontWeight: 700, color: coverTone(lis.pct >= 90 ? 30 : lis.pct >= 60 ? 10 : 0, t), lineHeight: 1 }}>{Math.round(lis.pct)}%</span>
           <span style={{ fontSize: 13, color: t.text2 }}>of demand has stock nearby (local in stock)</span>
         </div>
       )}
-      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 6, overflowY: "auto", paddingRight: 2 }}>
         {list.map(r => {
           const c = coverTone(r.days, t);
           const w = Math.min(100, (isFinite(r.days) ? r.days : 30) / 30 * 100);
@@ -2905,8 +2905,8 @@ const JUMP_SECTIONS = [
   {id:"sec-fba-replenishment", label:"FBA Replenishment Recommendation"},
   {id:"sec-fc-breakdown", label:"FC Breakdown"},
   {id:"sec-top-cities", label:"Top Cities by Demand"},
-  {id:"sec-sales-30d", label:"Sales — Last 30 Days"},
   {id:"sec-india-heatmap", label:"Stock Cover Map"},
+  {id:"sec-sales-30d", label:"Sales — Last 30 Days"},
   {id:"sec-70d-forecast", label:"70-Day Inventory Forecast"},
 ];
 
@@ -3803,6 +3803,26 @@ function SKUDetail({sku, onBack, settings, setSettings, t, poUnits, setPoUnits, 
     </div>
 
     {/* ── 30-DAY SALES TREND ── */}
+    {/* ── STOCK COVER MAP ── */}
+    <div className="card" id="sec-india-heatmap" style={{marginBottom:10}}>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap",marginBottom:12}}>
+        <div className="ch" style={{marginBottom:0}}>Stock Cover Map</div>
+        <div style={{display:"flex",gap:14,flexWrap:"wrap",fontSize:12,color:t.text2,fontFamily:"'Instrument Sans',system-ui,sans-serif"}}>
+          {[["#2fa86b","30+ days"],["#e6a23c","10–29 days"],["#e0574f","0–9 days"]].map(([c,l])=>(
+            <span key={l} style={{display:"inline-flex",alignItems:"center",gap:6}}><i style={{width:9,height:9,borderRadius:"50%",background:c,display:"inline-block"}}/>{l}</span>
+          ))}
+        </div>
+      </div>
+      <div className="hm-grid">
+        <Suspense fallback={<div style={{display:"flex",alignItems:"center",justifyContent:"center",minHeight:460,color:t.text3,fontSize:11}}>Loading map…</div>}>
+          <FCMap t={t}
+            fcInfo={Object.fromEntries((fcPlanning?.fcs||[]).map(f=>[f.fc,{stock:f.stock||0,demand:f.demand||0,doi:f.doi}]))}
+            clusterDays={Object.fromEntries(clusterDemandRows.map(r=>[r.clusterKey, r.dailyDemand>0?r.currentStock/r.dailyDemand:Infinity]))}/>
+        </Suspense>
+        <StockCoverPanel rows={clusterDemandRows} lis={lisInfo} t={t}/>
+      </div>
+    </div>
+
     {salesHistory&&salesHistory.length>1&&(
     <div className="card" id="sec-sales-30d" style={{marginBottom:10}}>
       <div className="ch">Sales — Last 30 Days</div>
@@ -3823,18 +3843,6 @@ function SKUDetail({sku, onBack, settings, setSettings, t, poUnits, setPoUnits, 
       </ResponsiveContainer>
     </div>
     )}
-
-    {/* ── STOCK COVER MAP ── */}
-    <div className="card" id="sec-india-heatmap" style={{marginBottom:10}}>
-      <div className="ch">Stock Cover Map</div>
-      <div className="hm-grid">
-        <Suspense fallback={<div style={{display:"flex",alignItems:"center",justifyContent:"center",minHeight:520,color:t.text3,fontSize:11}}>Loading map…</div>}>
-          <FCMap t={t} stockByFc={Object.fromEntries((fcPlanning?.fcs||[]).map(f=>[f.fc,f.stock||0]))}
-            clusterDays={Object.fromEntries(clusterDemandRows.map(r=>[r.clusterKey, r.dailyDemand>0?r.currentStock/r.dailyDemand:Infinity]))}/>
-        </Suspense>
-        <StockCoverPanel rows={clusterDemandRows} lis={lisInfo} t={t}/>
-      </div>
-    </div>
 
     {/* ── 70-DAY FORECAST with Reorder Line ── */}
     <div className="card" id="sec-70d-forecast">
