@@ -783,7 +783,7 @@ function StockCoverPanel({ rows, lis, t }) {
       {lis && (
         <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
           <span style={{ fontSize: 30, fontWeight: 700, color: coverTone(lis.pct >= 90 ? 30 : lis.pct >= 60 ? 10 : 0, t), lineHeight: 1 }}>{Math.round(lis.pct)}%</span>
-          <span style={{ fontSize: 13, color: t.text2 }}>of demand has stock nearby (local in stock)</span>
+          <span style={{ fontSize: 13, color: t.text2 }}>of demand has {LIS_MIN_DAYS}+ days of stock nearby (local in stock)</span>
         </div>
       )}
       <div style={{ display: "flex", flexDirection: "column", gap: 6, overflowY: "auto", paddingRight: 2 }}>
@@ -1435,9 +1435,11 @@ function Dashboard({data,settings,setSettings,onSku,t,purchRows}){
 /* ═══════════════════════════════════════════════════════════════
    ALL SKUs
 ═══════════════════════════════════════════════════════════════ */
-/* LIS (Local In Stock): share of a SKU's demand (by ship-state) whose nearest-FC cluster
-   holds stock (>0) right now. Clusters come from STATE_TO_CLUSTER, so states with no FC nearby
-   (e.g. the Northeast) count as served by their fallback cluster (CCX1/CCX2). */
+/* LIS (Local In Stock): each cluster contributes its share of the SKU's demand (by ship-state),
+   and that share counts only while the cluster holds at least LIS_MIN_DAYS days of stock for it
+   (units in its FCs / its daily demand — the DOI on the FBA Replenishment cards). Clusters come
+   from STATE_TO_CLUSTER, so states with no FC nearby count under their fallback cluster. */
+const LIS_MIN_DAYS = 13;
 function calcLIS(d){
   const cs=d.citySales||{};
   const qtyByCluster={};
@@ -1448,13 +1450,15 @@ function calcLIS(d){
     qtyByCluster[ck]=(qtyByCluster[ck]||0)+qty;
     total+=qty;
   });
-  if(total<=0||!d.fcPlanning) return null;
+  const demand=d.velocity?.demand||0;
+  if(total<=0||demand<=0||!d.fcPlanning) return null;
   const stock={};
   (d.fcPlanning.fcs||[]).forEach(fc=>{ stock[fc.fc]=fc.stock||0; });
   let inStock=0; const missing=[];
   Object.entries(qtyByCluster).forEach(([ck,qty])=>{
-    const has=(CLUSTERS[ck]?.fcs||[]).reduce((n,fc)=>n+(stock[fc]||0),0)>0;
-    if(has) inStock+=qty; else missing.push({label:CLUSTERS[ck]?.label||ck,pct:qty/total*100});
+    const units=(CLUSTERS[ck]?.fcs||[]).reduce((n,fc)=>n+(stock[fc]||0),0);
+    const days=units/(demand*qty/total);
+    if(days>=LIS_MIN_DAYS) inStock+=qty; else missing.push({label:CLUSTERS[ck]?.label||ck,pct:qty/total*100,days});
   });
   missing.sort((a,b)=>b.pct-a.pct);
   return {pct:inStock/total*100,missing};
@@ -1659,8 +1663,8 @@ function AllSKUs({data,settings,setSettings,onSku,t,setPoUnits,setExtraInbound,s
               if(!l) return <td style={{color:t.text3}} title="No ship-state sales or FC data">—</td>;
               const c=l.pct>=80?t.green:l.pct>=50?t.yellow:t.red;
               const tip=l.missing.length
-                ? "No stock in: "+l.missing.map(x=>`${x.label} (${x.pct.toFixed(0)}% of demand)`).join(", ")
-                : "Every demand cluster has stock in its nearest FC";
+                ? `Under ${LIS_MIN_DAYS} days of stock: `+l.missing.map(x=>`${x.label} (${x.pct.toFixed(0)}% of demand, ${x.days.toFixed(0)}d)`).join(", ")
+                : `Every demand cluster has ${LIS_MIN_DAYS}+ days of stock`;
               return <td style={{color:c,fontWeight:700}} title={tip}>{l.pct.toFixed(0)}%</td>;
             })()}
             <td>
@@ -3182,7 +3186,7 @@ function SKUDetail({sku, onBack, settings, setSettings, t, poUnits, setPoUnits, 
       };
     });
   }, [sku.citySales, sku.asin, vel.demand, fcPlanning, settings.fbaCoverDays, groupInbound]);
-  const lisInfo = useMemo(()=>calcLIS({citySales:sku.citySales, fcPlanning}),[sku.citySales, fcPlanning]);
+  const lisInfo = useMemo(()=>calcLIS({citySales:sku.citySales, fcPlanning, velocity:vel}),[sku.citySales, fcPlanning, vel]);
   const [clusterSortBy, setClusterSortBy] = useState("recommendation"); // "recommendation" | "demand"
   // One row per ship-to city, grouped under its replenishment cluster, with the same
   // percentages the cards show (share of this SKU's sales, over states that map to a cluster).
