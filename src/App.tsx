@@ -1464,6 +1464,19 @@ function calcLIS(d){
   return {pct:inStock/total*100,missing};
 }
 
+// Clear the typed "Already inbound" values (FC Breakdown = fc_inbound, FBA Replenishment =
+// fc_group_inbound, both keyed "asin::fc-or-cluster"): every SKU, or just one.
+function clearFcInbound(asin?:string){
+  ["fc_inbound","fc_group_inbound"].forEach(k=>{
+    try{
+      if(!asin){localStorage.removeItem(k);return;}
+      const cur=JSON.parse(localStorage.getItem(k)||"{}");
+      Object.keys(cur).forEach(key=>{ if(key.startsWith(asin+"::")) delete cur[key]; });
+      localStorage.setItem(k,JSON.stringify(cur));
+    }catch(_){}
+  });
+}
+
 function AllSKUs({data,settings,setSettings,onSku,t,setPoUnits,setExtraInbound,skuCfg,setSkuCfg}){
   const[q,setQ]=useState(""),[fil,setFil]=useState("all");
   const[sort,setSort]=useState({col:"demand",dir:"desc"});
@@ -1474,6 +1487,7 @@ function AllSKUs({data,settings,setSettings,onSku,t,setPoUnits,setExtraInbound,s
     e.stopPropagation();
     setPoUnits(asin,"");
     setExtraInbound(asin,"");
+    clearFcInbound(asin);
     const cur=skuCfg?.[asin]||{active:true};
     const {priorityDemand, ...rest}=cur;
     setSkuCfg({...skuCfg,[asin]:rest});
@@ -4482,7 +4496,10 @@ function FBAPlannerApp({onLogout,authEmail}:{onLogout?:()=>void;authEmail?:strin
     });
   };
   // Reset every SKU's Purchased Units, Priority Demand and Add Inbound back to default (unset/auto).
+  const[resetCount,setResetCount]=useState(0); // bumping it remounts the SKU page so it re-reads cleared values
   function resetManualValues(){
+    clearFcInbound();
+    setResetCount(c=>c+1);
     setPoUnitsRaw({});
     try{localStorage.removeItem("fba_po_units");}catch(_){}
     setExtraInboundRaw({});
@@ -4731,6 +4748,7 @@ function FBAPlannerApp({onLogout,authEmail}:{onLogout?:()=>void;authEmail?:strin
           {tab==="warnings"&&<WarningsPage warnings={warnings} t={t}/>}
           {tab==="detail"&&data&&selSku&&(
             <SKUDetail
+              key={`${selSku}:${resetCount}`}
               sku={data[selSku]}
               onBack={()=>setTab("allskus")}
               settings={settings}
@@ -4759,7 +4777,7 @@ function FBAPlannerApp({onLogout,authEmail}:{onLogout?:()=>void;authEmail?:strin
     </div>
     <ConfirmDialog open={confirmKind==="signout"} title="Sign out?" message="You will need your email and password to sign in again on this device."
       confirmLabel="Sign out" danger onCancel={()=>setConfirmKind(null)} onConfirm={()=>{setConfirmKind(null);onLogout&&onLogout();}}/>
-    <ConfirmDialog open={confirmKind==="reset"} title="Reset all manual values?" message="Purchased Units, Priority Demand and Add Inbound go back to their defaults for every SKU. This can't be undone."
+    <ConfirmDialog open={confirmKind==="reset"} title="Reset all manual values?" message="Purchased Units, Priority Demand, Add Inbound and the Already Inbound boxes go back to their defaults for every SKU. This can't be undone."
       confirmLabel="Reset values" danger onCancel={()=>setConfirmKind(null)} onConfirm={()=>{setConfirmKind(null);resetManualValues();}}/>
   </>);
 }
