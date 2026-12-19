@@ -8,6 +8,7 @@
 ═══════════════════════════════════════════════════════════════ */
 export const FC_LOCATIONS = [
   { fc: "AMD2", lat: 22.8669, lng: 72.4117, label: "Ahmedabad (Bavla)" },
+  { fc: "ATX1", lat: 31.6340, lng: 74.8723, label: "Amritsar (approx.)" },
   { fc: "BLR4", lat: 13.2484, lng: 77.7127, label: "Bengaluru (Devanahalli)" },
   { fc: "BLR5", lat: 13.0722, lng: 77.7942, label: "Bengaluru (Hoskote)" },
   { fc: "BLR7", lat: 12.7067, lng: 77.7103, label: "Bengaluru (Anekal)" },
@@ -32,6 +33,7 @@ export const FC_LOCATIONS = [
   { fc: "ISK3", lat: 19.9975, lng: 73.7898, label: "Nashik (approx.)" },
   { fc: "JPX1", lat: 26.9863, lng: 75.7743, label: "Jaipur (Jhotwara)" },
   { fc: "JPX2", lat: 26.8093, lng: 75.5417, label: "Jaipur (Bagru)" },
+  { fc: "LDX1", lat: 30.9010, lng: 75.8573, label: "Ludhiana (approx.)" },
   { fc: "LKO1", lat: 26.7606, lng: 80.9142, label: "Lucknow" },
   { fc: "MAA4", lat: 13.1415, lng: 79.9071, label: "Chennai (Thiruvallur)" },
   { fc: "NAX1", lat: 21.1458, lng: 79.0882, label: "Nagpur (approx.)" },

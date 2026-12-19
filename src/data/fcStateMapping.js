@@ -8,7 +8,7 @@
    can fulfill an order there.
 
    FC list as provided (2026):
-   AMD2-GJ  BLR4/5/7/8-KA  BOM5/7-MH  CCX1/2-WB  CJB1-TN  COX1-KL  GAX1-AS  ISK3-MH  NAX1-MH
+   AMD2-GJ  BLR4/5/7/8-KA  BOM5/7-MH  CCX1/2-WB  CJB1-TN  COX1-KL  GAX1-AS  ISK3-MH  NAX1-MH  ATX1-PB  LDX1-PB
    DED1-DL  DED4/5-HR  DEL4/5/8-HR  DEX3/8-DL  HYD3/8-TG
    JPX1/2-RJ  LKO1-UP  MAA4-TN  PAX1-BR  PNQ2-DL  PNQ3-MH  SBLL-KA
 ═══════════════════════════════════════════════════════════════ */
@@ -18,7 +18,7 @@ export const FC_STATE = {
   AMD2:"GJ",
   BLR4:"KA", BLR5:"KA", BLR7:"KA", BLR8:"KA", SBLL:"KA",
   BOM5:"MH", BOM7:"MH", PNQ3:"MH", ISK3:"MH", NAX1:"MH",
-  COX1:"KL", GAX1:"AS",
+  COX1:"KL", GAX1:"AS", ATX1:"PB", LDX1:"PB",
   CCX1:"WB", CCX2:"WB",
   CJB1:"TN", MAA4:"TN",
   DED1:"DL", DEX3:"DL", DEX8:"DL", PNQ2:"DL",
@@ -41,6 +41,7 @@ export const CLUSTERS = {
   TG:{label:"Telangana", states:["TG"], fcs:["HYD3","HYD8"]},
   RJ:{label:"Rajasthan", states:["RJ"], fcs:["JPX1","JPX2"]},
   BR:{label:"Bihar", states:["BR"], fcs:["PAX1"]},
+  PB:{label:"Punjab & North", states:["PB","CH","JK","LA","HP"], fcs:["ATX1","LDX1"]},
   AS:{label:"Assam & Northeast", states:["AS"], fcs:["GAX1"]},
   KA:{label:"Karnataka", states:["KA"], fcs:["BLR4","BLR5","BLR7","BLR8","SBLL"]},
 };
@@ -49,7 +50,8 @@ export const CLUSTERS = {
 // FC map to that cluster; the rest are assigned to the closest one.
 // Best-effort geography — correct freely if you have better data.
 export const STATE_TO_CLUSTER = {
-  DL:"NCR", HR:"NCR", PB:"NCR", HP:"NCR", JK:"NCR", LA:"NCR", CH:"NCR", UK:"NCR",
+  DL:"NCR", HR:"NCR", UK:"NCR",
+  PB:"PB", CH:"PB", JK:"PB", LA:"PB", HP:"PB", // Punjab FCs (ATX1 Amritsar, LDX1 Ludhiana) are nearer than Delhi
   UP:"UP",
   GJ:"GJ", DN:"GJ",
   MH:"MH", GA:"MH", MP:"MH",
